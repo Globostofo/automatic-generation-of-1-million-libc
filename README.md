@@ -4,6 +4,25 @@ Generating and analyzing libc binary variants at scale, to explore how far
 software diversity can be pushed by combining several generation axes
 (compiler flags, alternative libc implementations, obfuscation...).
 
+## Pipeline
+
+```mermaid
+flowchart LR
+    deps["deps/musl + deps/libc-test<br>01_sync_dependencies.sh"] --> base["Baseline toolchain<br>02 to 04 (build + libc-test)"]
+    deps --> grid["Step 1: compiler flags<br>11_build_campaign_grid.sh"]
+    deps --> rnd["Step 2: layout randomization<br>14_build_campaign_random.sh<br>(12 base build, 13 relink)"]
+    deps --> tig["Step 3: Tigress obfuscation<br>19_build_campaign_tigress_mixed.sh<br>(18 + tigress_cc_wrapper.sh)"]
+    grid --> var[("variants/id/libc.so<br>+ results/id.meta.txt")]
+    rnd --> var
+    tig --> var
+    base -. "reference" .-> test
+    var --> test["Test each variant<br>22_test_campaign_parallel.sh<br>(20_test_variant.sh, libc-test)"]
+    test --> dedup["Deduplicate on .text hash<br>30_deduplicate_variants.sh"]
+    dedup --> dist["Distance matrices<br>31_hamming / 32_jaccard"]
+    dist --> clu["Clustering<br>34_clustering.py"]
+    clu --> out[/"results/: matrices, dendrogram,<br>heatmaps, cluster assignments"/]
+```
+
 ## Step 1: musl + compiler flags
 
 The repo currently implements a single generation axis: **musl libc built
